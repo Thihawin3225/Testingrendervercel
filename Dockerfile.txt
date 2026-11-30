@@ -1,56 +1,27 @@
 FROM php:8.5-apache
 
-# Install system dependencies and PHP extensions
 RUN apt-get update && apt-get install -y \
-    git \
-    unzip \
-    libzip-dev \
-    libpng-dev \
-    libjpeg-dev \
-    libfreetype6-dev \
-    libicu-dev \
-    libxml2-dev \
-    libonig-dev \
-    libcurl4-openssl-dev \
-    && docker-php-ext-install \
-        pdo_mysql \
-        mbstring \
-        bcmath \
-        gd \
-        intl \
-        zip \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+    git unzip libzip-dev libpng-dev libjpeg-dev libfreetype6-dev \
+    libicu-dev libxml2-dev libonig-dev libcurl4-openssl-dev \
+   && docker-php-ext-install pdo_mysql mbstring bcmath gd intl zip
 
-# Enable Apache rewrite module
 RUN a2enmod rewrite
 
-# Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Set Laravel working directory
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+
 WORKDIR /var/www/html
 
-# Copy backend project files
 COPY . .
 
-# Configure Apache DocumentRoot to point to Laravel's public directory
-RUN sed -ri 's!DocumentRoot /var/www/html!DocumentRoot /var/www/html/public!' /etc/apache2/sites-available/000-default.conf
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' \
+    /etc/apache2/sites-available/000-default.conf \
+    /etc/apache2/apache2.conf
 
-# Safe directory configuration using separate echo commands to strictly avoid Windows \r\n line-ending breakage
-RUN echo "<Directory /var/www/html/public>" >> /etc/apache2/apache2.conf \
-    && echo "    AllowOverride All" >> /etc/apache2/apache2.conf \
-    && echo "    Require all granted" >> /etc/apache2/apache2.conf \
-    && echo "</Directory>" >> /etc/apache2/apache2.conf
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Install PHP dependencies for production
-RUN composer install \
-    --no-dev \
-    --optimize-autoloader \
-    --no-interaction
-
-# Fix permissions for directory storage and bootstrap/cache logs
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
-    && chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+RUN chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
 
 EXPOSE 80
