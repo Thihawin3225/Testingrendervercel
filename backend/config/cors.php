@@ -1,4 +1,3 @@
-
 <?php
 
 return [
@@ -7,19 +6,10 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => [
-        'https://testingrendervercel-frontend-iota.vercel.app',
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-    ],
+    // 🔴 ဘယ် URL ကပဲလာလာ လက်ခံဖို့အတွက် '*' တစ်ခုတည်းကိုပဲ ထည့်ပေးလိုက်ပါ
+    'allowed_origins' => ['*'],
 
-    // 🔴 ဒီနေရာမှာ Vercel URL Pattern ကို အောက်ပါအတိုင်း ထည့်ပေးလိုက်ပါ
-    'allowed_origins_patterns' => [
-        '/^https:\/\/testingrendervercel-frontend-.*\.vercel\.app$/',
-    ],
-
-
-
+    'allowed_origins_patterns' => [],
 
     'allowed_headers' => ['*'],
 
