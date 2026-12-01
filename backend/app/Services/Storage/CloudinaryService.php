@@ -10,21 +10,10 @@ class CloudinaryService
 {
     private Cloudinary $cloudinary;
 
-
     public function __construct()
     {
-        $this->cloudinary = new Cloudinary([
-            'cloud' => [
-                'cloud_name' => config('cloudinary.cloud_name'),
-                'api_key' => config('cloudinary.api_key'),
-                'api_secret' => config('cloudinary.api_secret'),
-            ],
-            'url' => [
-                'secure' => true,
-            ],
-        ]);
+        $this->cloudinary = new Cloudinary;
     }
-
 
     /**
      * Upload one image to Cloudinary.
@@ -126,7 +115,7 @@ class CloudinaryService
         string $format
     ): string {
         if (pathinfo($publicId, PATHINFO_EXTENSION) === '') {
-            $publicId .= '.' . $format;
+            $publicId .= '.'.$format;
         }
 
         return (string) File::authenticated(

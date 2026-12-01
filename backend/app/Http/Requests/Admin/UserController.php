@@ -1,7 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1\Admin;
-
+namespace App\Http\Requests\Admin;
 
 use App\Http\Requests\Admin\CreateStudentRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;

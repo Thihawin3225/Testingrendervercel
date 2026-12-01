@@ -1,83 +1,53 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { RouterLink } from "vue-router";
-
+import { GraduationCap, Heart } from "@lucide/vue";
+import BaseButton from "@/components/ui/BaseButton.vue";
+import BaseCard from "@/components/ui/BaseCard.vue";
 import type { MarketplaceListing } from "../types/marketplace";
+import { useSavedListings, useSaveListing, useUnsaveListing } from "../composables/useMarketplace";
 
-import {
-  useSavedListings,
-  useSaveListing,
-  useUnsaveListing,
-} from "../composables/useMarketplace";
-
-const props = defineProps<{
-  listing: MarketplaceListing;
-}>();
-
+const props = withDefaults(
+  defineProps<{
+    listing: MarketplaceListing;
+    showSave?: boolean;
+    selected?: boolean;
+    badgeMode?: "type" | "status";
+  }>(),
+  {
+    showSave: true,
+    selected: false,
+    badgeMode: "type",
+  },
+);
+const emit = defineEmits<{ viewDetails: [listing: MarketplaceListing] }>();
 const { data: savedListings } = useSavedListings();
-
 const saveMutation = useSaveListing();
 const unsaveMutation = useUnsaveListing();
 
-const imageUrl = computed(() => {
-  return props.listing.images?.[0]?.url || "";
-});
+const imageUrl = computed(() => props.listing.images?.[0]?.url || "");
 
-const isSaved = computed(() => {
-  return (
-    savedListings.value?.data.some(
-      (savedListing) => savedListing.id === props.listing.id,
-    ) ?? false
-  );
-});
 
-const isSaving = computed(() => {
-  return saveMutation.isPending.value || unsaveMutation.isPending.value;
-});
-
+const isSaved = computed(() =>
+  savedListings.value?.data.some((item) => item.id === props.listing.id) ?? false,
+);
+const isSaving = computed(() =>
+  saveMutation.isPending.value || unsaveMutation.isPending.value,
+);
 const formattedPrice = computed(() => {
-  if (props.listing.listing_type === "donation") {
-    return "Free";
-  }
-
-  if (props.listing.listing_type === "wanted") {
-    return "Price not available";
-  }
-
-  if (props.listing.price === null) {
-    return "Price not available";
-  }
-
+  if (props.listing.listing_type === "donation") return "Free";
+  if (props.listing.listing_type === "wanted") return "Open to Offers";
+  if (props.listing.price === null) return "Contact for price";
   const price = Number(props.listing.price);
-
-  if (Number.isNaN(price)) {
-    return "Price not available";
-  }
-
-  return `${new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 0,
-  }).format(price)} MMK`;
-});
-
-const sellerName = computed(() => {
-  return props.listing.user?.name || "Unknown Seller";
-});
-
-const categoryName = computed(() => {
-  return props.listing.category?.name || "Uncategorized";
+  return Number.isNaN(price)
+    ? "Contact for price"
+    : new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(price) + " MMK";
 });
 
 async function toggleSave() {
-  if (isSaving.value) {
-    return;
-  }
-
+  if (isSaving.value) return;
   try {
-    if (isSaved.value) {
-      await unsaveMutation.mutateAsync(props.listing.id);
-    } else {
-      await saveMutation.mutateAsync(props.listing.id);
-    }
+    if (isSaved.value) await unsaveMutation.mutateAsync(props.listing.id);
+    else await saveMutation.mutateAsync(props.listing.id);
   } catch (error) {
     console.error("Failed to update saved listing:", error);
   }
@@ -85,250 +55,327 @@ async function toggleSave() {
 </script>
 
 <template>
-  <div class="listing-card">
-    <RouterLink :to="`/marketplace/${listing.id}`" class="listing-link">
-      <div class="listing-image-wrapper">
-        <img
-          v-if="imageUrl"
-          :src="imageUrl"
-          :alt="listing.title"
-          class="listing-image"
-          loading="lazy"
-        />
+  <BaseCard as="article" class="listing-card" :class="{ selected }">
+    <div class="listing-image-wrapper">
+      <img v-if="imageUrl" :src="imageUrl" :alt="listing.title" class="listing-image" loading="lazy" />
+      <div v-else class="image-placeholder" aria-label="No listing photo uploaded">
+        <span class="placeholder-icon"><GraduationCap :size="29" aria-hidden="true" /></span>
+        <strong>Campus community</strong>
+        <span class="placeholder-caption">{{ listing.listing_type === "wanted" ? "Wanted by a student" : "Shared by a student" }}</span>
+      </div>
+      <span :class="['listing-type-badge', listing.listing_type]">
+        {{ listing.listing_type }}
+      </span>
+      <button
+        v-if="showSave"
+        type="button"
+        class="save-button"
+        :class="{ saved: isSaved }"
+        :disabled="isSaving"
+        :aria-label="isSaved ? 'Remove from saved listings' : 'Save listing'"
+        :title="isSaved ? 'Unsave listing' : 'Save listing'"
+        @click="toggleSave"
+      >
+        <Heart :size="18" :fill="isSaved ? 'currentColor' : 'none'" aria-hidden="true" />
+      </button>
+    </div>
 
-        <div v-else class="image-placeholder">
-          <span>No Image Available</span>
-        </div>
-
-        <span :class="['listing-type-badge', listing.listing_type]">
-          {{ listing.listing_type }}
+    <div class="listing-content">
+      <div class="listing-meta-row">
+        <span class="listing-category">{{ listing.category?.name || "Uncategorized" }}</span>
+        <span v-if="badgeMode === 'status'" class="listing-status-badge">
+          {{ listing.status }}
         </span>
       </div>
-
-      <div class="listing-content">
-        <div class="listing-category">
-          {{ categoryName }}
+      <h2 class="listing-title">{{ listing.title }}</h2>
+      <p class="listing-description">{{ listing.description || "No description available." }}</p>
+      <div class="listing-condition">
+        <span>Condition</span>
+        <strong>{{ listing.condition || "Not specified" }}</strong>
+      </div>
+      <div class="listing-card-footer">
+        <div>
+          <div class="listing-price">{{ formattedPrice }}</div>
+          <div class="seller-name">Posted by: {{ listing.user?.name || "Unknown Seller" }}</div>
         </div>
-
-        <h3 class="listing-title">
-          {{ listing.title }}
-        </h3>
-
-        <p class="listing-description">
-          {{ listing.description || "No description available." }}
-        </p>
-
-        <div class="listing-condition">
-          <span>Condition:</span>
-          <strong>
-            {{ listing.condition || "Not specified" }}
-          </strong>
-        </div>
-
-        <div class="listing-card-footer">
-          <div class="listing-price">
-            {{ formattedPrice }}
-          </div>
-
-          <div class="seller-name">Seller: {{ sellerName }}</div>
+        <div class="card-actions">
+          <slot name="management-actions" :listing="listing" />
+          <slot name="primary-action" :listing="listing">
+            <BaseButton type="button" variant="outline" size="sm" @click="emit('viewDetails', listing)">
+              View Details
+            </BaseButton>
+          </slot>
         </div>
       </div>
-    </RouterLink>
-
-    <button
-      type="button"
-      class="save-button"
-      :class="{ saved: isSaved }"
-      :disabled="isSaving"
-      :aria-label="isSaved ? 'Remove from saved listings' : 'Save listing'"
-      :title="isSaved ? 'Unsave listing' : 'Save listing'"
-      @click="toggleSave"
-    >
-      {{ isSaved ? "★" : "☆" }}
-    </button>
-  </div>
+    </div>
+  </BaseCard>
 </template>
 
 <style scoped>
-.listing-card {
-  position: relative;
-}
-
-.listing-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
-.save-button {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
+.listing-card.base-card {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border: none;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #64748b;
-  font-size: 25px;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
-  transition: 0.2s ease;
-}
-
-.save-button:hover {
-  color: #4f46e5;
-  transform: scale(1.08);
-}
-
-.save-button.saved {
-  color: #4f46e5;
-}
-
-.save-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.listing-card {
-  display: block;
   min-width: 0;
+  height: 100%;
+  flex-direction: column;
   overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  background: #ffffff;
-  color: inherit;
-  text-decoration: none;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+  border: 1px solid #e7e5ef;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(25 20 45 / 5%);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .listing-card:hover {
-  transform: translateY(-4px);
-  border-color: #c7d2fe;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.09);
+  transform: translateY(-2px);
+  border-color: #cfc4e7;
+  box-shadow: 0 5px 14px rgb(25 20 45 / 8%);
+}
+
+.listing-card.selected {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 2px rgb(114 70 219 / 12%);
 }
 
 .listing-image-wrapper {
   position: relative;
-  height: 210px;
+  display: grid;
+  width: 100%;
+  height: 200px;
+  flex: none;
+  place-items: center;
   overflow: hidden;
-  background: #f1f5f9;
+  padding: 10px;
+  background: #f4f4f6;
 }
 
 .listing-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s ease;
-}
-
-.listing-card:hover .listing-image {
-  transform: scale(1.05);
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
 }
 
 .image-placeholder {
   display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
   height: 100%;
-  color: #94a3b8;
-  font-size: 13px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f4f4f6;
+  color: #6d6878;
+}
+
+.placeholder-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  color: #7652c8;
+}
+
+.image-placeholder strong {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.placeholder-caption {
+  color: #817d89;
+  font-size: 10px;
 }
 
 .listing-type-badge {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  padding: 6px 11px;
-  border-radius: 20px;
-  background: #ffffff;
-  color: #334155;
-  font-size: 11px;
-  font-weight: 700;
+  top: 9px;
+  left: 9px;
+  padding: 4px 8px;
+  border: 1px solid #e7e4ed;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 96%);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 750;
   text-transform: capitalize;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
-.listing-type-badge.sale {
-  color: #047857;
+.listing-type-badge.sale { color: #047857; }
+.listing-type-badge.donation { color: #16734f; }
+.listing-type-badge.wanted { color: var(--purple); }
+
+.save-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid #e4e1e9;
+  border-radius: 50%;
+  background: #fff;
+  color: #77717f;
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
 }
 
-.listing-type-badge.exchange {
-  color: #6d28d9;
+.save-button:hover,
+.save-button.saved {
+  border-color: #e5c7d0;
+  background: #fff9fb;
+  color: #d33b62;
+}
+
+.save-button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.save-button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
 }
 
 .listing-content {
-  padding: 16px;
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+}
+
+.listing-meta-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .listing-category {
-  margin-bottom: 8px;
-  color: #6366f1;
-  font-size: 11px;
+  overflow: hidden;
+  color: #7353b5;
+  font-size: 10px;
   font-weight: 700;
+  text-overflow: ellipsis;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.listing-status-badge {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid #e9e4f2;
+  border-radius: 5px;
+  background: #faf9fc;
+  color: #6e6878;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: capitalize;
 }
 
 .listing-title {
-  margin: 0 0 8px;
+  display: -webkit-box;
+  min-height: 36px;
+  margin: 0;
   overflow: hidden;
-  color: #1e293b;
-  font-size: 16px;
+  color: #211d2b;
+  font-size: 14px;
   font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .listing-description {
   display: -webkit-box;
-  min-height: 36px;
-  margin: 0 0 12px;
+  min-height: 30px;
+  margin: 0;
   overflow: hidden;
-  color: #64748b;
-  font-size: 12px;
-  line-height: 1.5;
+  color: #77727e;
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .listing-condition {
   display: flex;
-  gap: 5px;
-  margin-bottom: 14px;
-  color: #64748b;
-  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: #77727e;
+  font-size: 11px;
 }
 
 .listing-condition strong {
-  color: #334155;
-  font-weight: 600;
+  color: #383342;
+  font-weight: 650;
   text-transform: capitalize;
 }
 
 .listing-card-footer {
-  padding-top: 13px;
-  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid #efedf2;
 }
 
 .listing-price {
-  margin-bottom: 6px;
-  color: #4f46e5;
-  font-size: 17px;
+  color: #6338ba;
+  font-size: 14px;
   font-weight: 800;
+  line-height: 1.25;
 }
 
 .seller-name {
-  overflow: hidden;
-  color: #94a3b8;
+  margin-top: 3px;
+  color: #827d89;
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.card-actions {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.card-actions :deep(button) {
+  min-height: 30px;
+  padding: 5px 9px;
+  border-radius: 7px;
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .listing-image-wrapper {
+    height: 126px;
+  }
+
+  .listing-card-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .card-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 </style>

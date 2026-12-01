@@ -125,6 +125,11 @@ const quickActions = [
     to: { name: 'admin-students' },
   },
   {
+    title: 'Student enrollments',
+    description: 'View and manage student academic enrollments.',
+    to: { name: 'admin-student-enrollments' },
+  },
+  {
     title: 'Academic setup',
     description: 'Open academic sections for programs, year levels and offerings.',
     to: { name: 'admin-academics' },
@@ -651,14 +656,17 @@ const createErrorMessage = computed(() => {
 
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 15px;
+  align-items: stretch;
 }
 
 .quick-action {
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
+  min-height: 110px;
   padding: 20px 18px;
   border: 1px solid #e4ddff;
   border-radius: 16px;
@@ -676,21 +684,31 @@ const createErrorMessage = computed(() => {
 .quick-action__icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  flex-shrink: 0;
   border-radius: 12px;
   background: #f2ebff;
   color: var(--purple);
+}
+
+.quick-action > div:last-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .quick-action strong {
   display: block;
   margin-bottom: 4px;
   font-size: 16px;
+  line-height: 1.4;
 }
 
 .quick-action small {
+  display: block;
   color: var(--muted);
+  line-height: 1.5;
 }
 
 .placeholder-line {
@@ -736,6 +754,11 @@ const createErrorMessage = computed(() => {
   background: transparent;
 }
 
+.create-dialog::-webkit-scrollbar {
+  display: none;
+  width: 0;
+}
+
 .create-dialog::backdrop {
   background: rgba(33, 26, 55, 0.65);
   backdrop-filter: blur(3px);
@@ -743,6 +766,8 @@ const createErrorMessage = computed(() => {
 
 .dialog-card {
   background: #fff;
+  overflow-y: auto;
+  max-height: 100%;
 }
 
 .dialog-heading {
